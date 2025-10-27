@@ -93,26 +93,68 @@ Sempa_App::boot();
 # AFFICHAGE "À PARTIR DE ... HT" SUR LES PRODUITS
 --------------------------------------------------------------*/
 
-add_action('woocommerce_single_product_summary', 'sempa_prefix_suffix_price_uncode', 8);
-function sempa_prefix_suffix_price_uncode() {
-    global $product;
-
-    if ($product && $product->get_price() > 0) {
-        echo '<style>
-            .woocommerce-Price-amount.amount:before {
-                content:"À partir de ";
-                font-weight:500;
-                color:#333;
-                margin-right:3px;
-            }
-            .woocommerce-Price-amount.amount:after {
-                content:" HT";
-                font-weight:400;
-                color:#555;
-                margin-left:2px;
-            }
-        </style>';
+/**
+ * Ajoute "À partir de" avant le prix et "HT" après le prix
+ * sur TOUTES les pages produits (fiches, boutique, catégories, widgets, etc.)
+ *
+ * Utilise le filtre woocommerce_get_price_html pour modifier directement
+ * le HTML du prix au lieu de pseudo-éléments CSS (plus robuste avec Uncode).
+ *
+ * @param string $price_html Le HTML du prix généré par WooCommerce
+ * @param WC_Product $product L'objet produit WooCommerce
+ * @return string Le HTML modifié avec préfixe et suffixe
+ */
+add_filter('woocommerce_get_price_html', 'sempa_add_price_prefix_suffix', 10, 2);
+function sempa_add_price_prefix_suffix($price_html, $product) {
+    // Ne rien faire si le prix est vide ou le produit invalide
+    if (empty($price_html) || !$product) {
+        return $price_html;
     }
+
+    // Ne rien faire si le prix est à 0 (produits gratuits)
+    if ($product->get_price() <= 0) {
+        return $price_html;
+    }
+
+    // Créer les wrappers avec classes CSS pour le styling
+    $prefix = '<span class="sempa-price-prefix">À partir de </span>';
+    $suffix = '<span class="sempa-price-suffix"> HT</span>';
+
+    // Assembler : préfixe + prix original + suffixe
+    return $prefix . $price_html . $suffix;
+}
+
+/**
+ * Injecte les styles CSS pour le préfixe et suffixe de prix
+ * Permet de personnaliser les couleurs et styles sans toucher au PHP
+ */
+add_action('wp_head', 'sempa_price_prefix_suffix_styles', 999);
+function sempa_price_prefix_suffix_styles() {
+    ?>
+    <style id="sempa-price-custom-styles">
+        /* Préfixe "À partir de" */
+        .sempa-price-prefix {
+            font-weight: 500;
+            color: #333;
+            margin-right: 3px;
+        }
+
+        /* Suffixe "HT" */
+        .sempa-price-suffix {
+            font-weight: 400;
+            color: #555;
+            margin-left: 2px;
+        }
+
+        /*
+         * Pour personnaliser les couleurs, modifiez les valeurs color ci-dessus
+         * Exemples :
+         * - color: #333; (gris foncé)
+         * - color: #0073aa; (bleu WordPress)
+         * - color: #e74c3c; (rouge)
+         */
+    </style>
+    <?php
 }
 
 /*--------------------------------------------------------------
